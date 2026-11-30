@@ -14,4 +14,4 @@ Small drag-and-drop helpers for common FFmpeg jobs that are not tied to a specif
 
 Drag one or more media files onto a script. Output files are written beside the input files.
 
-Most scripts expect `ffmpeg.exe` to be available in `PATH`. Some MP4 scripts use `h264_nvenc` and require an NVIDIA GPU with FFmpeg NVENC support.
+Most scripts expect `ffmpeg.exe` to be available in `PATH`. The MP4 trim and merge helpers also require `ffprobe.exe` and Windows PowerShell 5.1 or later. Some MP4 scripts use `h264_nvenc` and require an NVIDIA GPU with FFmpeg NVENC support.
