@@ -6,6 +6,7 @@ Small drag-and-drop helpers for common FFmpeg jobs that are not tied to a specif
 
 - `audio`: Extract or trim audio.
 - `mp4`: Re-encode MP4 files with common bitrate presets.
+- `merge`: Join compatible videos in the supplied order without re-encoding.
 - `remux`: Copy streams into a fresh MP4 container without re-encoding.
 - `trim`: Cut audio or video by a start and end timestamp.
 
