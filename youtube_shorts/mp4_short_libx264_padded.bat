@@ -1,41 +1,20 @@
 @echo off
-setlocal EnableDelayedExpansion
-
-rem Tunable settings
-set "CRF=18"
-set "PRESET=slow"
-set "MAXRATE=12M"
-set "BUFSIZE=24M"
-set "AUDIO_BR=192k"
-set "KEYINT=120"
-
+setlocal DisableDelayedExpansion
+REM Fit the full frame in 1080x1920 with padding, libx264, 30 FPS.
+REM Optional loudness normalization: set LOUDNORM=1
+REM Optional first-frame preview: set PREVIEW=1
+set "LOUDNORM=0"
+set "PREVIEW=0"
 if "%~1"=="" (
   echo Drag one or more videos onto this script.
   pause
-  exit /b
+  exit /b 1
 )
-
-for %%A in (%*) do (
-  if %%~zA EQU 0 (
-    echo Skipping empty input file: %%~fA
-  ) else (
-    set "IN=%%~fA"
-    set "OUT=%%~dpnA_shorts.mp4"
-    set "TMP=%%~dpnA_shorts.tmp.mp4"
-    if exist "!TMP!" del /q "!TMP!"
-
-    echo Processing: %%~nxA
-    ffmpeg -hide_banner -y -i "!IN!" -vf "scale=1080:1920:force_original_aspect_ratio=decrease,setsar=1,pad=1080:1920:(ow-iw)/2:(oh-ih)/2" -c:v libx264 -preset %PRESET% -profile:v high -level 4.1 -pix_fmt yuv420p -crf %CRF% -maxrate %MAXRATE% -bufsize %BUFSIZE% -r 30 -g %KEYINT% -sc_threshold 0 -color_primaries bt709 -color_trc bt709 -colorspace bt709 -c:a aac -b:a %AUDIO_BR% -ar 48000 -ac 2 -movflags +faststart "!TMP!"
-
-    if errorlevel 1 (
-      echo Failed: %%~fA
-      if exist "!TMP!" del /q "!TMP!"
-    ) else (
-      move /y "!TMP!" "!OUT!" > nul
-      echo Created: !OUT!
-    )
-  )
-)
-
-echo Done. Output: *_shorts.mp4
+set "EXTRA="
+if /I "%LOUDNORM%"=="1" set "EXTRA=%EXTRA% -Loudnorm"
+if /I "%PREVIEW%"=="1" set "EXTRA=%EXTRA% -Preview"
+if /I "%FFMPEGVIDEO_LOUDNORM%"=="1" set "EXTRA=%EXTRA% -Loudnorm"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0..\shared\encode_vertical.ps1" -Layout padded -Encoder libx264 -NameSuffix shorts %EXTRA% %*
+set "result=%errorlevel%"
 pause
+exit /b %result%
