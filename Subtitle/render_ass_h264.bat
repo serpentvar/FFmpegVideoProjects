@@ -1,44 +1,11 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
-
-:loop
-if "%~1"=="" goto :end
-if %~z1 EQU 0 (
-    echo Skipping empty input file: %~f1
-    shift
-    goto :loop
+setlocal DisableDelayedExpansion
+if "%~1"=="" (
+  echo Drag one or more videos onto this script. A same-stem .ass file must sit next to each video.
+  pause
+  exit /b 1
 )
-
-set "input_video=%~f1"
-set "subtitle_file=%~dpn1.ass"
-set "output_file=%~dpn1_with_subtitles.mp4"
-set "temp_file=%~dpn1_with_subtitles.tmp.mp4"
-
-if not exist "!subtitle_file!" (
-    echo Missing subtitle file: "!subtitle_file!"
-    shift
-    goto :loop
-)
-
-if exist "!temp_file!" del /q "!temp_file!"
-
-echo Processing video: "!input_video!"
-echo Subtitle file: "!subtitle_file!"
-
-rem Use FFmpeg to embed ASS subtitles into the video
-ffmpeg -hide_banner -y -i "!input_video!" -vf "ass=!subtitle_file!" -c:v h264 -preset slow -b:v 20000k -c:a copy "!temp_file!"
-
-if errorlevel 1 (
-    echo Failed: "!input_video!"
-    if exist "!temp_file!" del /q "!temp_file!"
-) else (
-    move /y "!temp_file!" "!output_file!" > nul
-    echo Created: "!output_file!"
-)
-
-shift
-goto :loop
-
-:end
-echo All files processed.
-set /p dummy=Press Enter to exit...
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0render_subtitles.ps1" -Mode ass -Encoder libx264 -Scale keep %*
+set "result=%errorlevel%"
+pause
+exit /b %result%
