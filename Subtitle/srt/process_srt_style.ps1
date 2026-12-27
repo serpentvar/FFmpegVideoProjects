@@ -1,41 +1,72 @@
-param (
-    [string]$inputSrtPath
+param(
+    [Parameter(ValueFromRemainingArguments = $true)]
+    [string[]]$InputFiles
 )
 
-# Get the path and name of the input file
-$inputFilePath = [System.IO.Path]::GetFullPath($inputSrtPath)
-$inputDirectory = [System.IO.Path]::GetDirectoryName($inputFilePath)
-$inputFileName = [System.IO.Path]::GetFileNameWithoutExtension($inputFilePath)
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot '..\..\shared\common.ps1')
 
-# Build the path for the output file
-$outputSrtPath = Join-Path -Path $inputDirectory -ChildPath "${inputFileName}_styled.srt"
+# ASS override tags stored inside SRT text. Players that ignore override tags
+# will show the braces as literal text. FFmpeg's subtitles/ass filters honor them.
+$styleOption = '{\fnMicrosoft JhengHei\fs24\c&HFFFFFF&\3c&H000000&}'
+$timePattern = '^\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}'
 
-# Read the content of the original SRT file with UTF-8 encoding
-$srtContent = Get-Content -Path $inputSrtPath -Encoding utf8
-
-# Initialize the modified SRT content
-$modifiedSrtContent = @()
-$styleOption = "{\fnMicrosoft JhengHei\fs24\c&HFFFFFF&\3c&H000000&}"
-
-# Process each line of the subtitles
-$addStyle = $false
-foreach ($line in $srtContent) {
-    if ($line -match '^\d{2}:\d{2}:\d{2},\d{3} --> \d{2}:\d{2}:\d{2},\d{3}$') {
-        # Line contains the timecode, set the flag to add style after this
-        $addStyle = $true
+$success = 0
+$failed = 0
+try {
+    if (-not $InputFiles -or $InputFiles.Count -eq 0) {
+        throw 'Drag one or more SRT files onto change_srt_style.bat.'
     }
+    foreach ($raw in $InputFiles) {
+        try {
+            if (-not (Test-Path -LiteralPath $raw)) { throw "Missing input: $raw" }
+            $item = Get-Item -LiteralPath $raw
+            if ($item.PSIsContainer -or $item.Length -eq 0) { throw "Not a nonempty SRT file: $raw" }
+            if ($item.Extension -notmatch '^\.srt$') { throw "Expected an .srt file: $($item.FullName)" }
 
-    if ($addStyle) {
-        # Add the style after the timecode
-        $modifiedSrtContent += $line
-        $modifiedSrtContent += $styleOption
-        $addStyle = $false
-    } else {
-        $modifiedSrtContent += $line
+            $output = Get-UniqueOutputPath -BasePath (Join-Path $item.DirectoryName ($item.BaseName + '_styled')) -Extension '.srt'
+            $lines = Read-Utf8Lines $item.FullName
+            $modified = New-Object System.Collections.Generic.List[string]
+            $expectText = $false
+            foreach ($line in $lines) {
+                if ($line -match $timePattern) {
+                    $modified.Add($line)
+                    $expectText = $true
+                    continue
+                }
+                if ($expectText) {
+                    if ($line.Trim() -eq '') {
+                        $modified.Add($line)
+                        $expectText = $false
+                        continue
+                    }
+                    if ($line.StartsWith('{\')) {
+                        $modified.Add($line)
+                    }
+                    else {
+                        $modified.Add($styleOption + $line)
+                    }
+                    $expectText = $false
+                    continue
+                }
+                $modified.Add($line)
+            }
+            Write-Utf8File -Path $output -Lines $modified.ToArray()
+            $success++
+            Write-Host "Subtitle style applied and saved to $output"
+        }
+        catch {
+            $failed++
+            Write-Host $_.Exception.Message
+        }
     }
 }
-
-# Write the modified SRT content to a new file with UTF-8 encoding
-$modifiedSrtContent | Set-Content -Path $outputSrtPath -Encoding utf8
-
-Write-Host "Subtitle style applied and saved to $outputSrtPath"
+catch {
+    $failed++
+    Write-Host $_.Exception.Message
+}
+finally {
+    Write-Host "Summary: $success completed, $failed failed."
+}
+if ($failed -gt 0) { exit 1 }
+exit 0

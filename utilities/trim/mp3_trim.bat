@@ -1,42 +1,11 @@
 @echo off
-setlocal EnableExtensions EnableDelayedExpansion
-
+setlocal DisableDelayedExpansion
 if "%~1"=="" (
   echo Drag one or more audio or video files onto this script.
   pause
-  exit /b
+  exit /b 1
 )
-
-:reinput
-set /p begin="Start time (hh:mm:ss, example 00:01:20): "
-set /p end="End time (hh:mm:ss, example 00:02:11): "
-echo Trim from %begin% to %end%
-set "INPUT=r"
-set /p INPUT="Continue? y=yes, n=cancel, r=re-enter: "
-
-if /I "%INPUT%"=="r" goto reinput
-if /I "%INPUT%"=="n" goto done
-if /I not "%INPUT%"=="y" goto reinput
-
-for %%a in (%*) do (
-  if %%~za EQU 0 (
-    echo Skipping empty input file: %%~fa
-  ) else (
-    set "OUT=%%~dpna_trim_result.mp3"
-    set "TMP=%%~dpna_trim_result.tmp.mp3"
-    if exist "!TMP!" del /q "!TMP!"
-
-    ffmpeg.exe -y -ss %begin% -i "%%~fa" -to %end% -vn -b:a 128k -c:a libmp3lame -ar 48000 "!TMP!"
-
-    if errorlevel 1 (
-      echo Failed: %%~fa
-      if exist "!TMP!" del /q "!TMP!"
-    ) else (
-      move /y "!TMP!" "!OUT!" > nul
-      echo Created: !OUT!
-    )
-  )
-)
-
-:done
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0trim_mp3.ps1" %*
+set "result=%errorlevel%"
 pause
+exit /b %result%

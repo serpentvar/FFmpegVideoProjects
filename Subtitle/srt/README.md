@@ -1,43 +1,44 @@
-## Change srt style
+# SRT helpers
 
-### `change_srt_style.bat` Usage Instructions
+## Change SRT style
 
-1. Drag and drop the SRT subtitle file that you want to modify onto the `change_srt_style.bat` file.
+### `change_srt_style.bat`
 
-2. The script will automatically execute and apply the specified style changes to the SRT subtitle file.
+1. Drag one or more SRT files onto `change_srt_style.bat`.
+2. `process_srt_style.ps1` prepends ASS override tags to each caption text line.
+3. The styled file is saved beside the original as `<name>_styled.srt`, or `<name>_styled_1.srt` if that name already exists.
 
-3. Once the process is complete, you will see a message indicating that the subtitle style has been applied, and the modified SRT file will be saved in the same directory as the original SRT file with "_styled" appended to the filename.
+The inserted tag is:
 
-### `process_srt_style.ps1` Explanation
+```text
+{\fnMicrosoft JhengHei\fs24\c&HFFFFFF&\3c&H000000&}
+```
 
-- `process_srt_style.ps1` is a PowerShell script called by `change_srt_style.bat`. It handles the application of style changes to SRT subtitles.
+These are ASS override tags stored inside SRT. FFmpeg `subtitles` / `ass` burn-in honors them. Players that ignore override tags may show the braces as literal text. If a caption already starts with `{\`, the helper leaves that line unchanged.
 
-- **Style Customization**: You can customize the subtitle style within the script by modifying options such as font, size, color, and more to achieve your desired subtitle appearance.
+Keep `change_srt_style.bat` and `process_srt_style.ps1` together. PowerShell is required. UTF-8 Traditional Chinese text is preserved.
 
-- **File Location**: Ensure that both `change_srt_style.bat` and `process_srt_style.ps1` are located in the same directory as the SRT subtitle file you wish to modify.
+## Burn SRT into video
 
-- **Prerequisite**: PowerShell must be installed on your system for the script to function correctly.
+### `render_srt.bat` and `render_srt_h264_nvenc.bat`
 
-## `render_srt.bat` Usage Instructions
+1. Place `clip.mp4` and `clip.srt` in the same folder.
+2. Drag the video onto the render script.
+3. FFmpeg burns the SRT into the picture with the `subtitles` filter and writes `<name>_with_subtitles.mp4`.
 
-1. **Drag and Drop**: To add SRT subtitles to video files, simply drag and drop one or more video files onto the `render_srt.bat` script.
+These scripts re-encode video. They do not merely attach a soft subtitle track. Windows subtitle paths are handled by running FFmpeg from the subtitle folder and passing only the filename.
 
-2. **Automatic Processing**: The script will automatically process each video file and its corresponding SRT subtitle file located in the same directory.
+- `render_srt.bat`: libx264, CRF 18, High Profile.
+- `render_srt_h264_nvenc.bat`: NVIDIA NVENC VBR, CQ 19, High Profile.
 
-3. **Output Files**: After processing, the script will generate new video files with the subtitles added. These files will have the same name as the original videos but with "_with_subtitles" appended. All output files will be saved in the same directory as the originals.
+## Soft-mux SRT without re-encoding
 
-4. **Efficient Encoding**: The script utilizes the h264_nvenc video encoder for efficient video processing. You can adjust the video encoding settings within the script to suit your preferences.
+### `add_srt.bat`
 
-5. **Completion Message**: Upon completing the processing of all files, you will receive a message indicating that all files have been successfully processed.
+`add_srt.bat` copies the source video and first audio stream and muxes the sidecar SRT as `mov_text`. Use this when the player should be able to turn captions on or off. Output names use `_with_soft_subtitles.mp4`.
 
-6. **Exit**: To exit the script, press the Enter key when prompted.
+## Requirements
 
-### Description
-
-The `render_srt.bat` script streamlines the process of adding SRT subtitles to video files using FFmpeg. Its user-friendly drag-and-drop functionality simplifies the operation.
-
-- **Dependencies**: Ensure that FFmpeg is installed and accessible via the command line for the script to function correctly.
-
-- **File Placement**: Place your video files and their corresponding SRT subtitle files in the same directory as the script for seamless execution.
-
-These scripts provide efficient and convenient methods for modifying SRT subtitle styles and rendering subtitles onto video content. Customize the scripts as needed to meet your specific requirements.
+- FFmpeg on `PATH`
+- PowerShell 5.1 or later
+- NVIDIA GPU only for the NVENC burn-in script
